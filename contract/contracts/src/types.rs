@@ -1,70 +1,99 @@
-use soroban_sdk::{contracttype, Address, Symbol};
-use gathera_common::types::{Timestamp, TokenAmount, DurationSeconds, TierId};
+use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol, Vec};
 
-/// Storage keys for the Staking Contract.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DataKey {
-    /// Global configuration.
     Config,
-    /// Reward tier information: [u32] (Tier ID).
     Tier(u32),
-    /// Storage key for a specific staker: [Address].
     UserInfo(Address),
-    /// Accumulated reward per token stored.
     RewardPerTokenStored,
-    /// Last timestamp when rewards were updated.
     LastUpdateTime,
-    /// Total number of shares across all users.
     TotalShares,
-    /// Scheduled timelock for contract upgrades.
     UpgradeTimelock,
-    /// Current logic version.
     Version,
-    /// Access control roles: [(Symbol, Address)].
-    Role(Symbol, Address),
+    ChainConfig(u32),
+    SupportedChains,
+    PendingMessages(Address),
+    MessageNonce,
+    BridgeValidator(Address),
 }
 
-/// Core configuration for the staking system.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Config {
-    /// Administrator address.
     pub admin: Address,
-    /// Token that users can stake.
     pub staking_token: Address,
-    /// Token used for rewards.
     pub reward_token: Address,
-    /// Global reward rate per second.
-    pub reward_rate: TokenAmount,
+    pub reward_rate: i128,
+    pub chain_id: u32,
 }
 
-/// A specific reward tier for staking.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Tier {
-    /// Minimum amount of tokens required for this tier.
-    pub min_amount: TokenAmount,
-    /// Reward multiplier (e.g., 100 = 1x, 150 = 1.5x).
-    pub reward_multiplier: u32,
+    pub min_amount: i128,
+    pub reward_multiplier: u32, // e.g., 100 for 1x, 150 for 1.5x
 }
 
-/// Tracks staking data for an individual user.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UserInfo {
-    /// Current amount of tokens staked.
-    pub amount: TokenAmount,
-    /// Equivalent shares based on reward tiers.
-    pub shares: TokenAmount,
-    /// Last reward per token amount that was paid out or updated.
-    pub reward_per_token_paid: TokenAmount,
-    /// Accumulated rewards waiting to be claimed.
-    pub rewards: TokenAmount,
-    /// Timestamp when the current stake was locked.
-    pub lock_start_time: Timestamp,
-    /// Total duration for which the stake is locked.
-    pub lock_duration: DurationSeconds,
-    /// Current assigned tier ID for the user.
-    pub tier_id: TierId,
+    pub amount: i128,
+    pub shares: i128,
+    pub reward_per_token_paid: i128,
+    pub rewards: i128,
+    pub lock_until: u64,
+    pub tier_id: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChainConfig {
+    pub chain_id: u32,
+    pub chain_name: Symbol,
+    pub bridge_address: Address,
+    pub gas_limit: u32,
+    pub confirmations: u32,
+    pub active: bool,
+    pub bridge_configured: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CrossChainMessage {
+    pub message_type: Symbol,
+    pub sender: Address,
+    pub target_chain: u32,
+    pub data: (i128, u64, u32), // (amount, lock_duration, tier_id)
+    pub nonce: u64,
+    pub timestamp: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BridgeConfig {
+    pub bridge_address: Address,
+    pub supported_chains: Vec<u32>,
+    pub min_confirmations: u32,
+    pub max_gas_limit: u32,
+}
+
+// Chain identifiers
+pub const ETHEREUM_CHAIN_ID: u32 = 1;
+pub const STELLAR_CHAIN_ID: u32 = 2;
+pub const POLYGON_CHAIN_ID: u32 = 3;
+pub const ARBITRUM_CHAIN_ID: u32 = 4;
+pub const OPTIMISM_CHAIN_ID: u32 = 5;
+pub const BASE_CHAIN_ID: u32 = 6;
+
+// Message types
+pub const MESSAGE_TYPE_STAKE: Symbol = symbol_short!("stake_msg");
+pub fn message_type_unstake(env: &Env) -> Symbol {
+    Symbol::new(env, "unstake_msg")
+}
+pub fn message_type_reward(env: &Env) -> Symbol {
+    Symbol::new(env, "reward_msg")
+}
+pub fn message_type_migrate(env: &Env) -> Symbol {
+    Symbol::new(env, "migrate_msg")
 }

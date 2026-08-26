@@ -1,47 +1,27 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  OneToMany,
-  Index,
-  JoinColumn,
-} from 'typeorm';
-import { User } from '../../users/entities/user.entity';
-import { Review } from '../../reviews/entities/review.entity';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('events')
 export class Event {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Index({ unique: true })
-  @Column({ type: 'varchar', length: 255, unique: true })
-  contractAddress: string;
-
-  @Column({ type: 'varchar', length: 255 })
+  @Column()
   name: string;
 
-  @Column({ type: 'text', nullable: true })
-  description: string | null;
+  @Column({ nullable: true })
+  description?: string;
 
-  @Column({ type: 'datetime' })
-  startTime: Date;
+  @Column()
+  contractAddress: string;
 
-  @Column({ type: 'datetime', nullable: true })
-  endTime: Date | null;
-
-  @Column({ type: 'varchar', length: 36 })
+  @Column()
   organizerId: string;
 
-  @ManyToOne(() => User)
-  @JoinColumn({ name: 'organizerId' })
-  organizer: User;
+  @Column()
+  startTime: Date;
 
-  @OneToMany(() => Review, (review) => review.event)
-  reviews: Review[];
+  @Column({ nullable: true })
+  endTime?: Date;
 
   @CreateDateColumn()
   createdAt: Date;

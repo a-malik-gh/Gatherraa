@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { Shield, ShieldCheck, AlertTriangle, Lock } from 'lucide-react';
+import { logger } from '@/lib/logger';
 
 export interface Role {
   id: string;
@@ -151,7 +152,7 @@ const RoleGate = React.forwardRef<HTMLDivElement, RoleGateProps>(
       }
 
       if (logAccess) {
-        console.log('RoleGate Access Check:', {
+        logger.info('RoleGate Access Check:', {
           userRoles: roles,
           userPermissions,
           allowedRoles,
@@ -320,6 +321,7 @@ export const withRoleGate = <P extends object>(
 // Predefined role constants
 export const ROLES = {
   ADMIN: 'admin',
+  CO_ORGANIZER: 'co_organizer',
   MODERATOR: 'moderator',
   USER: 'user',
   PREMIUM_USER: 'premium_user',
@@ -363,4 +365,3 @@ export const hasAnyPermission = (userPermissions: string[], permissions: string[
 };
 
 export { RoleGate };
-export type { RoleGateProps, Role, UserRole };

@@ -15,3 +15,14 @@ export type { SpinnerProps } from './Spinner';
 export { Text } from './Text';
 export { InteractiveReaction } from './InteractiveReaction';
 export type { InteractiveReactionProps, ReactionType } from './InteractiveReaction';
+export { OptimizedImage } from './OptimizedImage';
+export type { OptimizedImageProps } from './OptimizedImage';
+export { TagSelector } from './TagSelector';
+export type { TagSelectorProps } from './TagSelector';
+export { CommandPalette, CommandPaletteProvider, useCommandPalette } from './CommandPalette';
+export type {
+  Command,
+  CommandGroup,
+  CommandPaletteProps,
+  CommandPaletteContextValue,
+} from './CommandPalette';

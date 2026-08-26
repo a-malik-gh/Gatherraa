@@ -9,7 +9,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 soroban-sdk = "23.5.2"
-gathera-common = { path = "../common" }
 
 [dev-dependencies]
 soroban-sdk = { version = "23.5.2", features = ["testutils"] }
@@ -20,7 +19,7 @@ testutils = ["soroban-sdk/testutils"]
 [profile.release]
 opt-level = "z"
 debug = 0
-strip = symbols
+strip = "symbols"
 debug-assertions = false
 overflow-checks = true
 lto = true

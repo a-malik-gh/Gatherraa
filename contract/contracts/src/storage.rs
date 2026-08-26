@@ -1,5 +1,7 @@
-use crate::types::{Config, DataKey, Tier, UserInfo};
-use soroban_sdk::{Address, Env};
+use crate::types::{ChainConfig, Config, CrossChainMessage, DataKey, Tier, UserInfo};
+
+use gathera_common::PRECISION;
+use soroban_sdk::{token, Address, Env, Vec};
 
 const TTL_INSTANCE: u32 = 17280 * 30; // 30 days
 const TTL_PERSISTENT: u32 = 17280 * 90; // 90 days
@@ -138,18 +140,120 @@ pub fn read_total_shares(env: &Env) -> i128 {
         .unwrap_or(0)
 }
 
-pub fn write_total_shares(env: &Env, shares: i128) {
-    env.storage().instance().set(&DataKey::TotalShares, &shares);
+pub fn write_total_shares(env: &Env, val: i128) {
+    env.storage().instance().set(&DataKey::TotalShares, &val);
 }
 
-pub fn has_role(env: &Env, role: Symbol, address: Address) -> bool {
-    env.storage().persistent().has(&DataKey::Role(role, address))
+// Cross-chain storage functions
+pub fn read_chain_config(env: &Env, chain_id: u32) -> Option<ChainConfig> {
+    let key = DataKey::ChainConfig(chain_id);
+    let val = env.storage().persistent().get(&key);
+    if val.is_some() {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_PERSISTENT, TTL_PERSISTENT);
+    }
+    val
 }
 
-pub fn write_role(env: &Env, role: Symbol, address: Address) {
-    env.storage().persistent().set(&DataKey::Role(role, address), &true);
+pub fn write_chain_config(env: &Env, chain_id: u32, config: &ChainConfig) {
+    let key = DataKey::ChainConfig(chain_id);
+    env.storage().persistent().set(&key, config);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_PERSISTENT, TTL_PERSISTENT);
 }
 
-pub fn remove_role(env: &Env, role: Symbol, address: Address) {
-    env.storage().persistent().remove(&DataKey::Role(role, address));
+pub fn read_supported_chains(env: &Env) -> Vec<u32> {
+    let key = DataKey::SupportedChains;
+    let val = env.storage().instance().get(&key);
+    if val.is_some() {
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_INSTANCE, TTL_INSTANCE);
+    }
+    val.unwrap_or_else(|| Vec::new(env))
+}
+
+pub fn write_supported_chains(env: &Env, chains: &Vec<u32>) {
+    let key = DataKey::SupportedChains;
+    env.storage().instance().set(&key, chains);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_INSTANCE, TTL_INSTANCE);
+}
+
+pub fn read_pending_messages(env: &Env, user: &Address) -> Vec<CrossChainMessage> {
+    let key = DataKey::PendingMessages(user.clone());
+    let val = env.storage().instance().get(&key);
+    if val.is_some() {
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_INSTANCE, TTL_INSTANCE);
+    }
+    val.unwrap_or_else(|| Vec::new(env))
+}
+
+pub fn write_pending_messages(env: &Env, user: &Address, messages: &Vec<CrossChainMessage>) {
+    let key = DataKey::PendingMessages(user.clone());
+    env.storage().instance().set(&key, messages);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_INSTANCE, TTL_INSTANCE);
+}
+
+pub fn write_pending_message(env: &Env, message: &CrossChainMessage) {
+    let user = message.sender.clone();
+    let mut messages = read_pending_messages(env, &user);
+    messages.push_back(message.clone());
+    write_pending_messages(env, &user, &messages);
+}
+
+pub fn remove_pending_message(env: &Env, nonce: u64) {
+    // This would require iterating through all users' pending messages
+    // For efficiency, we might want to use a different storage structure
+    // For now, this is a placeholder implementation
+}
+
+pub fn read_message_nonce(env: &Env) -> u64 {
+    env.storage()
+        .instance()
+        .get(&DataKey::MessageNonce)
+        .unwrap_or(0)
+}
+
+pub fn write_message_nonce(env: &Env, nonce: u64) {
+    env.storage().instance().set(&DataKey::MessageNonce, &nonce);
+}
+
+pub fn update_reward(env: &Env, user: Option<&Address>) {
+    // update_reward must only be called while the reentrancy guard is held
+    // (i.e. from within stake/unstake).  Direct external calls are rejected.
+    if !env.storage().instance().has(&crate::types::DataKey::Config) {
+        // Contract not yet initialized; nothing to update.
+        return;
+    }
+
+    let config = read_config(env);
+    let _reward_token = token::Client::new(env, &config.reward_token);
+    let total_shares = read_total_shares(env);
+
+    if total_shares > 0 {
+        let reward_per_token = (config.reward_rate * PRECISION) / total_shares;
+        let mut reward_per_token_stored = read_reward_per_token_stored(env);
+        reward_per_token_stored += reward_per_token;
+        write_reward_per_token_stored(env, reward_per_token_stored);
+
+        if let Some(user_addr) = user {
+            if let Some(mut user_info) = read_user_info(env, user_addr) {
+                let rewards = (user_info.shares * reward_per_token_stored) / PRECISION
+                    - user_info.reward_per_token_paid;
+                user_info.rewards += rewards;
+                user_info.reward_per_token_paid = reward_per_token_stored;
+                write_user_info(env, user_addr, &user_info);
+            }
+        }
+    }
+
+    write_last_update_time(env, env.ledger().timestamp());
 }

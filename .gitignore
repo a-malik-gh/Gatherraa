@@ -3,14 +3,24 @@
 ################################################################################
 
 # ============================================================================
-# PACKAGE MANAGERS - LOCK FILES (NEVER COMMIT)
+# PACKAGE MANAGERS - LOCK FILES
 # ============================================================================
-# These should be regenerated during setup, not stored in version control
-package-lock.json
+# Lock files SHOULD be committed for reproducible CI builds and deployments.
+#
+# The npm lock files below were listed here while also being tracked, which
+# only ever bit whoever deleted and regenerated one. Cargo.lock was listed on
+# the assumption it "should be regenerated during setup" — that assumption is
+# what broke `cargo test` on a clean clone, because a fresh resolution picks
+# ed25519-dalek 3.0.0, which soroban-env-host does not compile against (#657).
+#
+# Package manager lock files we do not use at all:
 pnpm-lock.yaml
 yarn.lock
-Cargo.lock
-*.lock
+
+# ============================================================================
+# OTHER LOCK FILES
+# ============================================================================
+# NOTE: We keep package-lock.json files committed for deterministic installs.
 
 # ============================================================================
 # DEPENDENCIES - NODE MODULES
@@ -58,7 +68,6 @@ typechain-types/
 # ============================================================================
 **/target/
 **/.cargo/
-Cargo.lock
 **/test_snapshots/
 
 # ============================================================================
@@ -166,6 +175,7 @@ pids/
 # ============================================================================
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 dump.rdb
+*.stackdump
 perf-results/
 
 # ============================================================================

@@ -1,10 +1,30 @@
 'use client';
 
+import { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import FormInput from './FormInput';
 import ErrorSummary from './ErrorSummary';
+import { TagSelector } from '@/components/ui/atoms';
+import { ScheduleBuilder, type ScheduleSession } from '@/components/events';
+
+const TAG_SUGGESTIONS = [
+  'Web3',
+  'Blockchain',
+  'Stellar',
+  'Soroban',
+  'Hackathon',
+  'Workshop',
+  'Networking',
+  'Startup',
+  'AI',
+  'DeFi',
+  'Community',
+  'Technology',
+];
+
+const EVENT_CATEGORIES = ['conference', 'workshop', 'concert', 'hackathon', 'meetup'] as const;
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 const createEventSchema = z.object({
@@ -26,9 +46,13 @@ const createEventSchema = z.object({
   maxAttendees: z
     .string()
     .refine(v => !isNaN(Number(v)) && Number(v) >= 1 && Number.isInteger(Number(v)), 'Must be a whole number ≥ 1'),
-  category: z.enum(['conference', 'workshop', 'concert', 'hackathon', 'meetup', ''], {
-    errorMap: () => ({ message: 'Please select a category' }),
-  }).refine(v => v !== '', { message: 'Please select a category' }),
+  category: z.enum(['conference', 'workshop', 'concert', 'hackathon', 'meetup', '']).refine(v => v !== '', { message: 'Please select a category' }),
+  tags: z
+    .array(z.string().trim().min(1).max(20, 'Tag cannot exceed 20 characters'))
+    .max(10, 'You can add up to 10 tags')
+    .refine((tags) => new Set(tags.map((tag) => tag.toLowerCase())).size === tags.length, {
+      message: 'Duplicate tags are not allowed',
+    }),
   isPublic: z.boolean(),
   websiteUrl: z
     .string()
@@ -46,6 +70,7 @@ const FIELD_LABELS: Record<string, string> = {
   ticketPrice: 'Ticket Price',
   maxAttendees: 'Max Attendees',
   category: 'Category',
+  tags: 'Tags',
   isPublic: 'Visibility',
   websiteUrl: 'Website URL',
 };
@@ -93,19 +118,22 @@ export default function CreateEventForm() {
     formState: { errors, isSubmitting, touchedFields, isSubmitSuccessful, dirtyFields },
     reset,
   } = useForm<CreateEventFormValues>({
-    resolver: zodResolver(createEventSchema),
+    resolver: zodResolver(createEventSchema) as any,
     defaultValues: {
       title: '',
       description: '',
       contractAddress: '',
       ticketPrice: '0',
       maxAttendees: '100',
-      category: '',
+      category: '' as any,
+      tags: [],
       isPublic: true,
       websiteUrl: '',
     },
     mode: 'onChange', // real-time validation
   });
+
+  const [agenda, setAgenda] = useState<ScheduleSession[]>([]);
 
   const isFieldValid = (name: keyof CreateEventFormValues) =>
     dirtyFields[name] && !errors[name];
@@ -113,7 +141,10 @@ export default function CreateEventForm() {
   const onSubmit = async (data: CreateEventFormValues) => {
     // Simulate async submit
     await new Promise(r => setTimeout(r, 1200));
-    console.log('✅ Form submitted:', data);
+    console.log('✅ Form submitted:', {
+      ...data,
+      agenda,
+    });
   };
 
   if (isSubmitSuccessful) {
@@ -150,7 +181,6 @@ export default function CreateEventForm() {
       {/* Title */}
       <FormInput
         label="Event Title"
-        name="title"
         type="text"
         placeholder="e.g. Stellar Dev Hackathon 2025"
         required
@@ -164,7 +194,6 @@ export default function CreateEventForm() {
       {/* Description */}
       <FormInput
         label="Description"
-        name="description"
         as="textarea"
         rows={3}
         placeholder="Tell attendees what this event is about..."
@@ -178,7 +207,6 @@ export default function CreateEventForm() {
       {/* Category */}
       <FormInput
         label="Category"
-        name="category"
         as="select"
         required
         error={errors.category}
@@ -193,11 +221,27 @@ export default function CreateEventForm() {
         <option value="meetup">Meetup</option>
       </FormInput>
 
+      {/* Tags */}
+      <Controller
+        name="tags"
+        control={control}
+        render={({ field }) => (
+          <TagSelector
+            label="Tags"
+            name={field.name}
+            value={field.value}
+            onChange={field.onChange}
+            suggestions={TAG_SUGGESTIONS}
+            hint="Press Enter or comma to add tags. Backspace removes the last tag."
+            error={errors.tags}
+          />
+        )}
+      />
+
       {/* Price + Attendees side by side */}
       <div className="grid grid-cols-2 gap-4">
         <FormInput
           label="Ticket Price (XLM)"
-          name="ticketPrice"
           type="number"
           min="0"
           step="0.01"
@@ -210,7 +254,6 @@ export default function CreateEventForm() {
         />
         <FormInput
           label="Max Attendees"
-          name="maxAttendees"
           type="number"
           min="1"
           step="1"
@@ -226,7 +269,6 @@ export default function CreateEventForm() {
       {/* Contract Address */}
       <FormInput
         label="Contract Address"
-        name="contractAddress"
         type="text"
         placeholder="GABC…"
         icon={<CodeIcon />}
@@ -239,7 +281,6 @@ export default function CreateEventForm() {
       {/* Website URL */}
       <FormInput
         label="Website URL"
-        name="websiteUrl"
         type="url"
         placeholder="https://gatheraa.xyz/event"
         icon={<GlobeIcon />}
@@ -268,7 +309,7 @@ export default function CreateEventForm() {
               role="switch"
               aria-checked={field.value}
               onClick={() => field.onChange(!field.value)}
-              className={`relative w-11 h-6 rounded-full transition-all duration-200 flex-shrink-0 ${
+              className={`relative w-11 h-6 rounded-full transition-all duration-200 shrink-0 ${
                 field.value ? 'bg-[#3d5afe]' : 'bg-[#1e2333]'
               }`}
             >
@@ -279,6 +320,20 @@ export default function CreateEventForm() {
           </div>
         )}
       />
+
+      <div className="rounded-3xl border border-slate-800/30 bg-slate-950/40 p-6">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Agenda Builder</h2>
+            <p className="text-sm text-slate-400">Add sessions, manage time slots, and reorder your event agenda from mobile or desktop.</p>
+          </div>
+          {agenda.length > 0 && (
+            <span className="text-sm text-slate-400">{agenda.length} session{agenda.length === 1 ? '' : 's'} ready for review.</span>
+          )}
+        </div>
+
+        <ScheduleBuilder onSave={setAgenda} />
+      </div>
 
       {/* Submit */}
       <button
